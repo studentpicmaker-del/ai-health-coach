@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AI 健康教練</title><style>
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><script src="./config.js"></script><title>AI 健康教練</title><style>
 *{box-sizing:border-box}body{margin:0;background:#f5f5fb;color:#25243b;font:16px system-ui,sans-serif}header{background:#5843a5;color:white;padding:24px}main{max-width:850px;margin:auto;padding:18px 18px 100px}section{background:white;border-radius:20px;padding:22px;margin:12px 0;box-shadow:0 4px 20px #3020600b}h1,h2{margin:0 0 14px}p{line-height:1.6}label{display:block;margin:12px 0 4px}input,select,textarea,button{font:inherit;border-radius:12px;padding:12px;border:1px solid #ddd;width:100%;margin:4px 0}button{background:#6550ba;color:white;border:0;cursor:pointer}nav{position:fixed;bottom:0;background:white;display:flex;left:0;right:0;box-shadow:0 -2px 20px #0001;padding:8px;z-index:2}nav button{background:white;color:#5843a5;font-size:14px;padding:10px 2px}small{color:#656579}.pill{background:#e4f6ed;color:#176442;padding:10px;border-radius:12px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px}.bubble{background:#eee9ff;padding:12px;border-radius:12px;white-space:pre-wrap;margin:8px 0;overflow-wrap:anywhere}video,img{max-width:100%;border-radius:12px}progress{width:100%;accent-color:#6550ba} [hidden]{display:none!important}
 header{background:linear-gradient(120deg,#12352e,#087f66)}body{background:#edf5f2;color:#193c34}main{max-width:1050px}section{border:1px solid #dce9e2}button{background:#087f66}button:disabled{opacity:.5}nav button{color:#17594b}.bubble{background:#e4f4ee}.dash{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px}.metric{padding:14px;background:#e8f5ef;border-radius:15px}.metric strong{display:block;font-size:23px}a{color:#087f66}#chat{max-height:400px;overflow:auto} </style><header><small style="color:#e8dfff">IEYI · AI HEALTH COACH · v1.1</small><h1>你的健康夥伴 🌱</h1><div id="balance"></div></header><main>
 <section id="coach"><h2>AI 教練</h2><p class="pill" id="greeting"></p><div class="dash"><div class="metric">今日飲水<strong id="waterTotal">0 mL</strong><button id="waterAdd">＋250 mL</button></div><div class="metric">昨晚睡眠<strong id="sleepTotal">未紀錄</strong><button id="sleepAdd">更新睡眠</button></div></div><div id="chat"></div><textarea id="question" placeholder="想問教練什麼？"></textarea><button id="ask">傳送給教練</button><button id="voice">🎙 語音輸入</button><button id="speak">🔊 語音回答：關</button><button id="clearChat">清除對話</button><p id="emotion" role="status"></p><small>基本健康教練已啟用。支援的成人裝置可使用內建 AI；其他裝置可選擇安全後端。每則回覆會標示模式。</small><h3>今日小目標</h3><div id="tasks"></div></section>
@@ -40,14 +40,15 @@ async function localAI(text){
 async function ai(text,image){
  const p=s.profile,adult=Number(p.age)>=18;
  const sensitive=/減肥|減重|減脂|變瘦|節食|熱量|卡路里|公斤|體重|增胖|增重|變重|變壯|增肌|長高|身高|胸痛|昏倒|呼吸困難|喘不過氣|大量出血|自殺|自殘|想死/.test(text);
- if(!s.endpoint){
+ const endpoint=window.HEALTH_COACH_API||s.endpoint;
+ if(!endpoint){
   if(adult&&!sensitive&&!image){const response=await localAI(text);if(response)return '【裝置內 AI】'+response+'\n建議僅供參考。';}
   return '【基本教練・非生成式 AI】'+basicCoach(text,image);
  }
  if(!adult||sensitive)return '【基本教練】'+basicCoach(text,image);
  if(!confirm('同意將本次內容及健康資料傳送至 AI 服務？'))throw Error('已取消傳送');
  try{
- const r=await fetch(s.endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({profile:{age:s.profile.age,goal:s.profile.goal},messages:[...messages.slice(-9),{role:'user',content:text.slice(0,3000)}],image}),signal:AbortSignal.timeout(30000)});
+ const r=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({profile:{age:s.profile.age,goal:s.profile.goal},messages:[...messages.slice(-9),{role:'user',content:text.slice(0,3000)}],image}),signal:AbortSignal.timeout(30000)});
  if(!r.ok)throw Error();const d=await r.json();if(typeof d.reply!=='string')throw Error();$('emotion').textContent=typeof d.emotion==='string'?'文字情緒線索（非診斷）：'+d.emotion:'';return '【連線 AI】'+d.reply;
  }catch(e){return '【AI 連線失敗，改用基本教練】'+basicCoach(text,image)}
 }
